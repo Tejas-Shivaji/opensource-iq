@@ -17,6 +17,7 @@ class RepositoryIssue(BaseModel):
     created_at: datetime
     updated_at: datetime
     labels: list[IssueLabel]
+    body: str | None = None
 
 
 class IssueSnapshot(BaseModel):

@@ -1,0 +1,22 @@
+# Deployment
+
+## Local containers
+
+Install Docker with Compose, then run from the repository root.
+
+    Copy-Item .env.example .env
+    docker compose up --build
+
+Open [http://localhost:8080](http://localhost:8080). The frontend proxies API requests to the backend. The named `workspace-data` volume persists SQLite data across container restarts. The backend health check uses `/api/health`. The Compose ports bind to loopback.
+
+Configure optional `GITHUB_TOKEN` and `GEMINI_API_KEY` in the ignored environment file or the hosting platform's secret manager. Never include credentials in the frontend build. To stop containers, use `docker compose down`. Avoid `down -v` unless you intend to delete the workspace volume.
+
+## Hosted deployment
+
+Deploy the backend as a Python service using the backend Dockerfile or install the package from `backend` and run `uvicorn app.main:app --host 0.0.0.0 --port <PORT>`. Mount a persistent writable disk and set `SQLITE_DATABASE_PATH` to a file on it. Back up the database. An ephemeral filesystem will lose saved work.
+
+Deploy the frontend as a static Vite build or use its Dockerfile with a reverse proxy configured for the backend. For a separate API origin, set `VITE_API_BASE_URL` at build time and set `CORS_ORIGINS` on the backend to the exact frontend origin. Rebuild the frontend when its API origin changes.
+
+The MVP has no user authentication. Its workspace and expensive plan endpoint must be protected by an authenticated reverse proxy or equivalent access control before public exposure. Use TLS, restrict backend access to the proxy, configure service-level rate limits and provider spending limits, and keep secrets in the host's secret manager. The per-process planner limiter is not a distributed abuse control.
+
+Verify the deployed frontend, `/api/health`, repository retrieval, workspace persistence, and a real Gemini plan. Check logs for errors without recording keys or request bodies. No deployment has been performed by this repository's configuration alone.

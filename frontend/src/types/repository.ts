@@ -24,6 +24,7 @@ export interface RepositoryIssue {
   created_at: string;
   updated_at: string;
   labels: IssueLabel[];
+  body?: string | null;
 }
 
 export interface IssueSnapshot {

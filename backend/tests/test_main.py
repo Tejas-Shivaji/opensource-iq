@@ -73,6 +73,9 @@ class StubIssueClient:
         self.issues = issues or []
         self.error = error
 
+    def get_public_default_branch(self, owner: str, repo: str) -> str:
+        return "main"
+
     def list_open_issues(self, owner: str, repo: str, limit: int = 50) -> list[RepositoryIssue]:
         assert owner == "datazip-inc"
         assert repo == "olake-go"

@@ -1,8 +1,8 @@
 import json
 import os
 from urllib.error import HTTPError, URLError
-from urllib.parse import quote
-from urllib.request import Request, urlopen
+from urllib.parse import quote, urlsplit
+from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 from pydantic import ValidationError
 
@@ -12,6 +12,27 @@ from app.schemas.repository import RepositoryOverview
 GITHUB_API_BASE_URL = "https://api.github.com"
 GITHUB_API_VERSION = "2026-03-10"
 ISSUES_PER_PAGE = 100
+
+
+def is_github_api_url(url: str) -> bool:
+    try:
+        parsed = urlsplit(url)
+        return parsed.scheme == "https" and parsed.netloc == "api.github.com"
+    except ValueError:
+        return False
+
+
+class GitHubRedirectHandler(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if not is_github_api_url(newurl):
+            return None
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def urlopen(request: Request, timeout: float):
+    if not is_github_api_url(request.full_url):
+        raise GitHubAccessDenied()
+    return build_opener(GitHubRedirectHandler()).open(request, timeout=timeout)
 
 
 class GitHubIntegrationError(Exception):
@@ -36,6 +57,14 @@ class GitHubUnavailable(GitHubIntegrationError):
 
 class GitHubInvalidResponse(GitHubIntegrationError):
     """GitHub returned a response that did not match the expected schema."""
+
+
+class GitHubBranchNotFound(GitHubIntegrationError):
+    """The repository's default branch could not be read."""
+
+
+class GitHubDocumentTooLarge(GitHubIntegrationError):
+    """A repository document exceeds the supported display size."""
 
 
 class GitHubClient:
@@ -63,7 +92,10 @@ class GitHubClient:
 
         try:
             with urlopen(request, timeout=self.timeout_seconds) as response:
-                return json.loads(response.read())
+                body = response.read(20_000_001)
+                if len(body) > 20_000_000:
+                    raise GitHubInvalidResponse("GitHub response exceeds the supported size.")
+                return json.loads(body)
         except HTTPError as error:
             remaining = error.headers.get("X-RateLimit-Remaining", "") if error.headers else ""
             retry_after = error.headers.get("Retry-After", "") if error.headers else ""
@@ -86,21 +118,49 @@ class GitHubClient:
         return f"{GITHUB_API_BASE_URL}/repos/{owner_path}/{repo_path}"
 
     def get_repository(self, owner: str, repo: str) -> RepositoryOverview:
+        payload = self._request_json(self._repository_url(owner, repo))
+        if isinstance(payload, dict) and payload.get("private") is True:
+            raise GitHubAccessDenied()
         try:
-            return RepositoryOverview.model_validate(self._request_json(self._repository_url(owner, repo)))
+            return RepositoryOverview.model_validate(payload)
         except (ValidationError, TypeError) as error:
             raise GitHubInvalidResponse from error
 
+    def get_public_default_branch(self, owner: str, repo: str) -> str:
+        payload = self._request_json(self._repository_url(owner, repo))
+        if not isinstance(payload, dict) or not isinstance(payload.get("private"), bool):
+            raise GitHubInvalidResponse()
+        if payload["private"]:
+            raise GitHubAccessDenied()
+        branch = payload.get("default_branch")
+        if not isinstance(branch, str) or not branch:
+            raise GitHubBranchNotFound()
+        return branch
+
     def list_open_issues(self, owner: str, repo: str, limit: int = 50) -> list[RepositoryIssue]:
+        return self.list_issues(owner, repo, "open", limit)
+
+    def get_issue(self, owner: str, repo: str, number: int) -> RepositoryIssue:
+        payload = self._request_json(self._repository_url(owner, repo) + f"/issues/{number}")
+        if not isinstance(payload, dict) or "pull_request" in payload:
+            raise GitHubInvalidResponse()
+        try:
+            return RepositoryIssue.model_validate(payload)
+        except (ValidationError, TypeError) as error:
+            raise GitHubInvalidResponse() from error
+
+    def list_issues(self, owner: str, repo: str, state: str = "open", limit: int = 50) -> list[RepositoryIssue]:
+        if state not in ("open", "closed", "all"):
+            raise ValueError("Invalid issue state")
         if not 1 <= limit <= 100:
             raise ValueError("limit must be between 1 and 100")
 
         issues: list[RepositoryIssue] = []
         page = 1
-        while len(issues) < limit:
+        while len(issues) < limit and page <= 10:
             url = (
                 f"{self._repository_url(owner, repo)}/issues"
-                f"?state=open&sort=updated&direction=desc&per_page={ISSUES_PER_PAGE}&page={page}"
+                f"?state={state}&sort=updated&direction=desc&per_page={ISSUES_PER_PAGE}&page={page}"
             )
             payload = self._request_json(url)
             if not isinstance(payload, list):
@@ -109,7 +169,9 @@ class GitHubClient:
             for item in payload:
                 if not isinstance(item, dict):
                     raise GitHubInvalidResponse
-                if "pull_request" in item or item.get("state") != "open":
+                if "pull_request" in item or item.get("state") not in ("open", "closed"):
+                    continue
+                if state != "all" and item.get("state") != state:
                     continue
                 try:
                     issues.append(RepositoryIssue.model_validate(item))

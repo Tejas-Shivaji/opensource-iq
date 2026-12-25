@@ -2,6 +2,9 @@ import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { getRepositoryIssues, getRepositoryOverview } from './api/repositories';
 import type { IssueSnapshot, RepositoryIssue, RepositoryOverview } from './types/repository';
+import { RepositoryIntelligence } from './components/RepositoryIntelligence';
+import { ContributionPlanner, MyWorkspace, PRReadiness, SmartIssueExplorer } from './components/ProductPages';
+import type { ContributionPlan, IssueRef } from './types/product';
 
 type IconName = 'grid' | 'chevron' | 'external' | 'spark' | 'database' | 'git';
 type LoadState = 'loading' | 'loaded' | 'error';
@@ -44,7 +47,18 @@ function BrandMark() {
   );
 }
 
-function Sidebar({ state }: { state: LoadState }) {
+const pages = [
+  ['overview', 'Overview'], ['intelligence', 'Repository Intelligence'], ['issues', 'Issue Explorer'],
+  ['planner', 'Contribution Planner'], ['readiness', 'PR Readiness'], ['workspace', 'My Workspace'],
+] as const;
+type Page = typeof pages[number][0];
+
+function currentPage(): Page {
+  const hash = window.location.hash.slice(1);
+  return pages.find(([id]) => id === hash)?.[0] ?? 'overview';
+}
+
+function Sidebar({ state, page, navigate }: { state: LoadState; page: Page; navigate: (page: Page) => void }) {
   const note = {
     loading: 'Fetching current repository metadata.',
     loaded: 'Live metadata from the GitHub REST API.',
@@ -53,7 +67,7 @@ function Sidebar({ state }: { state: LoadState }) {
 
   return (
     <aside className="sidebar" aria-label="Primary">
-      <a className="brand" href="#overview" aria-label="OpenSource IQ home">
+      <a className="brand" href="#overview" onClick={() => navigate('overview')} aria-label="OpenSource IQ home">
         <BrandMark />
         <span className="brand__copy">
           <span className="brand__name">OpenSource <b>IQ</b></span>
@@ -63,10 +77,11 @@ function Sidebar({ state }: { state: LoadState }) {
 
       <div className="sidebar__section-label">WORKSPACE</div>
       <nav className="sidebar__nav" aria-label="Workspace">
-        <a className="nav-item nav-item--active" href="#overview" aria-current="page">
-          <Icon name="grid" size={17} />
-          <span>Overview</span>
-        </a>
+        {pages.map(([id, label]) => <a key={id} className={'nav-item' + (page === id ? ' nav-item--active' : '')}
+          href={'#' + id} onClick={() => navigate(id)} aria-current={page === id ? 'page' : undefined}>
+          <Icon name={id === 'overview' ? 'grid' : id === 'intelligence' ? 'database' : id === 'planner' ? 'spark' : 'git'} size={17} />
+          <span>{label}</span>
+        </a>)}
       </nav>
 
       <div className="sidebar__bottom">
@@ -249,7 +264,28 @@ function IssueExplorer({
   );
 }
 
+function RepositoryPicker({ owner, repo, onChange }: {
+  owner: string; repo: string; onChange: (owner: string, repo: string) => void;
+}) {
+  const [value, setValue] = useState(owner + '/' + repo);
+  return <form className="repository-picker" onSubmit={event => {
+    event.preventDefault();
+    const parts = value.trim().split('/');
+    if (parts.length === 2 && parts.every(part => /^[A-Za-z0-9_][A-Za-z0-9_.-]{0,99}$/.test(part))) {
+      onChange(parts[0], parts[1]);
+    }
+  }}>
+    <label>Public GitHub repository<input required value={value} onChange={e => setValue(e.target.value)}
+      pattern="[A-Za-z0-9_][A-Za-z0-9_.-]{0,99}/[A-Za-z0-9_][A-Za-z0-9_.-]{0,99}" placeholder="owner/repository" /></label>
+    <button type="submit">Open repository</button>
+  </form>;
+}
+
 function App() {
+  const [page, setPage] = useState<Page>(currentPage);
+  const [target, setTarget] = useState({ owner: 'datazip-inc', repo: 'olake-go' });
+  const [selected, setSelected] = useState<IssueRef | null>(null);
+  const [savedPlan, setSavedPlan] = useState<ContributionPlan | null>(null);
   const [repository, setRepository] = useState<RepositoryOverview | null>(null);
   const [state, setState] = useState<LoadState>('loading');
   const [error, setError] = useState<string | null>(null);
@@ -258,11 +294,30 @@ function App() {
   const [issuesError, setIssuesError] = useState<string | null>(null);
 
   useEffect(() => {
+    const onHash = () => setPage(currentPage());
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, []);
+
+  function navigate(next: Page) {
+    setPage(next);
+    if (window.location.hash !== '#' + next) window.location.hash = next;
+  }
+  function openPlanner(issue: IssueRef) {
+    setSelected(issue); setSavedPlan(null); navigate('planner');
+  }
+  function openPlan(plan: ContributionPlan) {
+    setSelected(plan.issue); setSavedPlan(plan); navigate('planner');
+  }
+
+  useEffect(() => {
     const controller = new AbortController();
+    setState('loading'); setIssuesState('loading'); setError(null); setIssuesError(null);
+    setRepository(null); setIssueSnapshot(null);
 
     async function loadRepository() {
       try {
-        const result = await getRepositoryOverview('datazip-inc', 'olake-go', controller.signal);
+        const result = await getRepositoryOverview(target.owner, target.repo, controller.signal);
         if (controller.signal.aborted) return;
         setRepository(result);
         setState('loaded');
@@ -276,7 +331,7 @@ function App() {
 
     async function loadIssues() {
       try {
-        const result = await getRepositoryIssues('datazip-inc', 'olake-go', controller.signal);
+        const result = await getRepositoryIssues(target.owner, target.repo, controller.signal);
         if (controller.signal.aborted) return;
         setIssueSnapshot(result);
         setIssuesState('loaded');
@@ -291,7 +346,7 @@ function App() {
     void loadRepository();
     void loadIssues();
     return () => controller.abort();
-  }, []);
+  }, [target]);
 
   const stateLabel = {
     loading: 'Loading GitHub',
@@ -301,13 +356,13 @@ function App() {
 
   return (
     <div className="app-shell" id="overview">
-      <Sidebar state={state} />
+      <Sidebar state={state} page={page} navigate={navigate} />
       <main className="main-content">
         <header className="topbar">
           <div className="breadcrumbs" aria-label="Breadcrumb">
             <span>Workspace</span>
             <Icon name="chevron" size={14} />
-            <span className="breadcrumbs__current">Overview</span>
+            <span className="breadcrumbs__current">{pages.find(([id]) => id === page)?.[1]}</span>
           </div>
           <div className="topbar__right">
             <span className="topbar__environment"><span className="status-dot" />{stateLabel}</span>
@@ -316,6 +371,7 @@ function App() {
         </header>
 
         <div className="page-content">
+          {page === 'overview' && <>
           <section className="page-intro">
             <div>
               <div className="page-intro__kicker">YOUR CONTRIBUTION WORKSPACE</div>
@@ -328,12 +384,16 @@ function App() {
             </div>
           </section>
 
+          <RepositoryPicker key={target.owner + '/' + target.repo} {...target} onChange={(owner, repo) => {
+            setTarget({ owner, repo }); setSelected(null); setSavedPlan(null);
+          }} />
+
           <section className="repository-card" aria-labelledby="repository-title">
             <div className="repository-card__main">
               <div className="repository-card__icon"><Icon name="git" size={20} /></div>
               <div className="repository-card__identity">
                 <div className="repository-card__eyebrow">ACTIVE REPOSITORY</div>
-                <h2 id="repository-title"><span>datazip-inc</span><i>/</i><strong>olake-go</strong></h2>
+                <h2 id="repository-title"><span>{target.owner}</span><i>/</i><strong>{target.repo}</strong></h2>
                 <p>
                   {repository?.description ?? (state === 'loaded'
                     ? 'No description provided by GitHub.'
@@ -343,7 +403,7 @@ function App() {
                 </p>
               </div>
             </div>
-            <a className="repository-link" href="https://github.com/datazip-inc/olake-go" target="_blank" rel="noreferrer">
+            <a className="repository-link" href={'https://github.com/' + target.owner + '/' + target.repo} target="_blank" rel="noreferrer">
               View repository <Icon name="external" size={15} />
             </a>
           </section>
@@ -408,7 +468,17 @@ function App() {
             </div>
           </section>
 
+          <RepositoryIntelligence repository={repository} {...target} />
           <IssueExplorer state={issuesState} snapshot={issueSnapshot} error={issuesError} />
+          </>}
+          {page === 'intelligence' && <>
+            <h1>Repository Intelligence</h1><RepositoryIntelligence repository={repository} {...target} />
+          </>}
+          {page === 'issues' && <SmartIssueExplorer {...target} onPlan={openPlanner} />}
+          {page === 'planner' && <ContributionPlanner key={(selected?.owner ?? target.owner) + '/' + (selected?.repo ?? target.repo) + '/' + (selected?.number ?? '')}
+            {...target} selected={selected} initialPlan={savedPlan} />}
+          {page === 'readiness' && <PRReadiness />}
+          {page === 'workspace' && <MyWorkspace onPlan={openPlan} />}
 
           <footer className="page-footer">
             <span>OpenSource IQ</span>
