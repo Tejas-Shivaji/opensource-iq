@@ -27,6 +27,12 @@ Screenshots show the local application. The explorer uses a saved snapshot when 
                                 ├── Gemini API (optional)
                                 └── SQLite (local workspace and snapshots)
 
+## Public demo deployment
+
+For an eligible Render account, use [Deploy to Render](https://render.com/deploy?repo=https://github.com/Tejas-Shivaji/opensource-iq) to review the included Free Blueprint. The service serves the React build and FastAPI API from the same origin. No API keys are required for the read-only demo.
+
+Public demo mode disables plan generation and the shared workspace. GitHub rate limits apply, and free hosting can sleep or lose local files. See [deployment notes](docs/DEPLOYMENT.md) for details and verification steps. A live URL will be available only after the hosting service completes deployment.
+
 The backend validates repository and PR inputs, retrieves public source data, and keeps provider credentials on the server. The frontend renders external content without raw HTML.
 
 ## Prerequisites
@@ -107,6 +113,6 @@ Tests mock external services and do not require credentials. See [the demo guide
 - GitHub limits unauthenticated requests. Responses are bounded and some endpoints cache results for five minutes. Issue Explorer searches the retrieved set, up to 100 issues. Saved open snapshots may omit descriptions and are marked stale.
 - Large GitHub trees and PR file lists can be truncated. The interface reports incomplete data. A PR check inspects metadata and file names and does not execute tests or perform a code review.
 - Plan quality depends on matching source excerpts and the model. Review all suggestions before coding. The backend limits plan requests per process and rejects unknown evidence IDs and unverified paths.
-- The workspace is a single-user local MVP without authentication. Anyone with API access can read or modify it. Keep it on loopback until an authenticated, TLS-protected deployment is configured.
+- The workspace is a single-user local MVP without authentication. Anyone with API access can read or modify it. Keep it on loopback until an authenticated, TLS-protected deployment is configured. Public demo mode disables workspace access.
 - Secrets are excluded from Git and container contexts. Public source excerpts and issue text are sent to Gemini when generating a plan. Avoid submitting sensitive content.
 - Deployment and live Gemini verification require external access and credentials. No public deployment is implied by the included configuration.

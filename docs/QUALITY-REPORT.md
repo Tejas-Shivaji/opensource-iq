@@ -11,7 +11,7 @@
 
 ## Verification
 
-The final local run passed 43 backend pytest tests and 15 frontend tests. The Vite production build and standalone TypeScript check passed. External services are mocked in unit tests.
+The latest local run passed 44 backend pytest tests and 16 frontend tests. The Vite production build and TypeScript compilation passed. External services are mocked in unit tests.
 
 The local dashboard successfully retrieved real OLake metadata and issues during testing. Repository intelligence was also checked against live GitHub data. GitHub later rate-limited the requests, and the explorer displayed a clearly marked saved snapshot.
 
@@ -30,53 +30,10 @@ The workspace has no authentication. Keep the service local until access control
 
 ## Remaining checks and launch
 
-- Configure `GEMINI_API_KEY` privately and generate a real plan. No key was available for live verification.
+- Live Gemini generation remains unverified. Public demo mode disables the planner and workspace.
 - Docker was unavailable on the local machine, so the container build and Compose deployment were not executed.
-- Deploy behind access control and verify the real URL, health endpoint, persistence, and a live plan before announcing a deployment.
+- Deploy the read-only demo and verify its URL and health endpoint before announcing a deployment. The local workspace requires access control for any hosted use.
 - Capture a screenshot of Codex usage from the Codex interface. The computer-use skill prohibits automating that interface.
 - Use the official challenge submission form once its link is confirmed. The onboarding form was not available in this workspace.
 
 The README contains startup commands and environment variables. The demo guide contains the submission draft and a walkthrough. The deployment guide covers access control and persistent storage.
-
-## Files changed in the local working tree
-
-- `M` `.env.example`
-- `M` `README.md`
-- `M` `backend/app/integrations/github.py`
-- `M` `backend/app/main.py`
-- `M` `backend/app/schemas/issues.py`
-- `M` `backend/tests/test_main.py`
-- `M` `frontend/package-lock.json`
-- `M` `frontend/package.json`
-- `M` `frontend/src/App.tsx`
-- `M` `frontend/src/api/repositories.ts`
-- `M` `frontend/src/styles.css`
-- `M` `frontend/src/types/repository.ts`
-- `??` `backend/.dockerignore`
-- `??` `backend/Dockerfile`
-- `??` `backend/app/integrations/gemini.py`
-- `??` `backend/app/intelligence.py`
-- `??` `backend/app/planner.py`
-- `??` `backend/app/product.py`
-- `??` `backend/app/product_routes.py`
-- `??` `backend/app/schemas/intelligence.py`
-- `??` `backend/app/schemas/product.py`
-- `??` `backend/app/workspace.py`
-- `??` `backend/tests/test_intelligence.py`
-- `??` `backend/tests/test_product.py`
-- `??` `compose.yaml`
-- `??` `docs/DEMO.md`
-- `??` `docs/DEPLOYMENT.md`
-- `??` `docs/QUALITY-REPORT.md`
-- `??` `docs/screenshots/issue-explorer.jpg`
-- `??` `docs/screenshots/overview.jpg`
-- `??` `docs/screenshots/pr-readiness.jpg`
-- `??` `frontend/.dockerignore`
-- `??` `frontend/Dockerfile`
-- `??` `frontend/nginx.conf`
-- `??` `frontend/src/components/ProductPages.test.tsx`
-- `??` `frontend/src/components/ProductPages.tsx`
-- `??` `frontend/src/components/RepositoryIntelligence.test.tsx`
-- `??` `frontend/src/components/RepositoryIntelligence.tsx`
-- `??` `frontend/src/types/intelligence.ts`
-- `??` `frontend/src/types/product.ts`
