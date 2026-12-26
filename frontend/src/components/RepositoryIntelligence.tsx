@@ -87,7 +87,14 @@ function ResourcePanel<K extends keyof IntelligenceResources>({
       <button type="button" onClick={() => setAttempt(value => value + 1)}>Retry</button>
     </div>
   );
-  return <>{children(result.data)}</>;
+  const snapshotAt = 'snapshot_at' in result.data && typeof result.data.snapshot_at === 'string'
+    ? result.data.snapshot_at : undefined;
+  return <>
+    {snapshotAt && <p role="status" className="intel-warning">
+      Showing a saved GitHub snapshot from {new Date(snapshotAt).toLocaleString()}. Live refresh is unavailable.
+    </p>}
+    {children(result.data)}
+  </>;
 }
 
 type Entry = IntelligenceResources['tree']['entries'][number];

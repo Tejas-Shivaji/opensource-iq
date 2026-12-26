@@ -1,6 +1,7 @@
 import type { IssueSnapshot, RepositoryOverview } from '../types/repository';
 import type { IntelligenceResources } from '../types/intelligence';
 import type { ContributionPlan, ExplorerResponse, IssueRef, PRReport, Progress, WorkspaceEntry } from '../types/product';
+import { demoFallback } from './demoSnapshot';
 
 const apiBaseUrl = (import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000').replace(/\/+$/, '');
 
@@ -14,6 +15,10 @@ async function requestJson<T>(path: string, signal: AbortSignal | undefined, res
   }
 
   if (!response.ok) {
+    if (response.status === 429 || response.status === 503) {
+      const fallback = await demoFallback<T>(path, signal);
+      if (fallback !== undefined) return fallback;
+    }
     let detail: string | undefined;
     try {
       const body: unknown = await response.json();
@@ -70,6 +75,10 @@ async function productRequest<T>(path: string, method = 'GET', body?: unknown, s
     throw new Error('Could not reach the OpenSource IQ API.');
   }
   if (!response.ok) {
+    if (method === 'GET' && (response.status === 429 || response.status === 503)) {
+      const fallback = await demoFallback<T>(path, signal);
+      if (fallback !== undefined) return fallback;
+    }
     const data = await response.json().catch(() => null) as { detail?: unknown } | null;
     throw new Error(typeof data?.detail === 'string' ? data.detail : 'Request failed (' + response.status + ').');
   }

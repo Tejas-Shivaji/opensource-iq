@@ -59,10 +59,10 @@ function currentPage(): Page {
   return pages.find(([id]) => id === hash)?.[0] ?? 'overview';
 }
 
-function Sidebar({ state, page, navigate }: { state: LoadState; page: Page; navigate: (page: Page) => void }) {
+function Sidebar({ state, page, navigate, snapshotAt }: { state: LoadState; page: Page; navigate: (page: Page) => void; snapshotAt?: string }) {
   const note = {
     loading: 'Fetching current repository metadata.',
-    loaded: 'Live metadata from the GitHub REST API.',
+    loaded: snapshotAt ? 'Showing saved GitHub metadata.' : 'Live metadata from the GitHub REST API.',
     error: 'Repository data could not be loaded.',
   }[state];
 
@@ -108,17 +108,19 @@ function StatCard({
   icon,
   value,
   state,
+  snapshotAt,
 }: {
   label: string;
   icon: IconName;
   value: number | null;
   state: LoadState;
+  snapshotAt?: string;
 }) {
   const displayValue = value === null ? '—' : new Intl.NumberFormat().format(value);
   const accessibleValue = value === null ? (state === 'loading' ? 'loading' : 'unavailable') : displayValue;
   const hint = {
     loading: 'Fetching from GitHub',
-    loaded: 'Live from GitHub',
+    loaded: snapshotAt ? 'Saved GitHub snapshot' : 'Live from GitHub',
     error: 'Unavailable',
   }[state];
 
@@ -351,13 +353,13 @@ function App() {
 
   const stateLabel = {
     loading: 'Loading GitHub',
-    loaded: 'GitHub data live',
+    loaded: repository?.snapshot_at ? 'Saved GitHub snapshot' : 'GitHub data live',
     error: 'GitHub unavailable',
   }[state];
 
   return (
     <div className="app-shell" id="overview">
-      <Sidebar state={state} page={page} navigate={navigate} />
+      <Sidebar state={state} page={page} navigate={navigate} snapshotAt={repository?.snapshot_at} />
       <main className="main-content">
         <header className="topbar">
           <div className="breadcrumbs" aria-label="Breadcrumb">
@@ -382,7 +384,7 @@ function App() {
             </div>
             <div className={`intro-badge intro-badge--${state}`}>
               <span className="intro-badge__spark"><Icon name="spark" size={15} /></span>
-              {state === 'loaded' ? 'Live snapshot' : state === 'loading' ? 'Connecting' : 'Data unavailable'}
+              {state === 'loaded' ? (repository?.snapshot_at ? 'Saved snapshot' : 'Live snapshot') : state === 'loading' ? 'Connecting' : 'Data unavailable'}
             </div>
           </section>
 
@@ -414,13 +416,13 @@ function App() {
             <SectionHeading eyebrow="REPOSITORY SIGNALS" title="At a glance" titleId="signals-title">
               <span className={`pending-label pending-label--${state}`}>
                 <span className="pending-label__dot" />
-                {state === 'loaded' ? 'Live repository data' : state === 'loading' ? 'Loading data' : 'Data unavailable'}
+                {state === 'loaded' ? (repository?.snapshot_at ? 'Saved repository data' : 'Live repository data') : state === 'loading' ? 'Loading data' : 'Data unavailable'}
               </span>
             </SectionHeading>
             <div className="stats-grid" aria-busy={state === 'loading'}>
-              <StatCard label="Stars" icon="spark" value={repository?.stargazers_count ?? null} state={state} />
-              <StatCard label="Issues + PRs" icon="database" value={repository?.open_issues_count ?? null} state={state} />
-              <StatCard label="Forks" icon="git" value={repository?.forks_count ?? null} state={state} />
+              <StatCard label="Stars" icon="spark" value={repository?.stargazers_count ?? null} state={state} snapshotAt={repository?.snapshot_at} />
+              <StatCard label="Issues + PRs" icon="database" value={repository?.open_issues_count ?? null} state={state} snapshotAt={repository?.snapshot_at} />
+              <StatCard label="Forks" icon="git" value={repository?.forks_count ?? null} state={state} snapshotAt={repository?.snapshot_at} />
             </div>
           </section>
 
@@ -431,14 +433,16 @@ function App() {
                 <div className="snapshot-panel__icon"><Icon name="database" size={19} /></div>
                 <div className="snapshot-panel__body">
                   <h3 id="snapshot-title">
-                    {state === 'loaded' ? 'Live repository snapshot' : state === 'loading' ? 'Loading repository snapshot' : 'Repository data unavailable'}
+                    {state === 'loaded' ? (repository?.snapshot_at ? 'Saved repository snapshot' : 'Live repository snapshot') : state === 'loading' ? 'Loading repository snapshot' : 'Repository data unavailable'}
                   </h3>
                   <p
                     className={state === 'error' ? 'snapshot-panel__message snapshot-panel__message--error' : 'snapshot-panel__message'}
                     role={state === 'error' ? 'alert' : 'status'}
                   >
                     {state === 'loaded'
-                      ? 'Repository details below are returned by GitHub and refreshed when this page loads.'
+                      ? (repository?.snapshot_at
+                        ? 'GitHub rate limits prevented a live refresh. Showing data captured ' + formatDateTime(repository.snapshot_at) + '.'
+                        : 'Repository details below are returned by GitHub and refreshed when this page loads.')
                       : state === 'loading'
                         ? 'Requesting current metadata from GitHub…'
                         : error}
@@ -464,7 +468,7 @@ function App() {
               <div className="snapshot-panel__footer">
                 <span><span className="quiet-dot" />Source: GitHub REST API</span>
                 <span className="snapshot-panel__state">
-                  {state === 'loaded' ? 'Live' : state === 'loading' ? 'Loading' : 'Unavailable'}
+                  {state === 'loaded' ? (repository?.snapshot_at ? 'Saved' : 'Live') : state === 'loading' ? 'Loading' : 'Unavailable'}
                 </span>
               </div>
             </div>

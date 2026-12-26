@@ -11,7 +11,7 @@
 
 ## Verification
 
-The latest local run passed 44 backend pytest tests and 16 frontend tests. The Vite production build and TypeScript compilation passed. External services are mocked in unit tests.
+The latest local run passed 44 backend pytest tests and 18 frontend tests. The Vite production build and TypeScript compilation passed. External services are mocked in unit tests.
 
 The local dashboard successfully retrieved real OLake metadata and issues during testing. Repository intelligence was also checked against live GitHub data. GitHub later rate-limited the requests, and the explorer displayed a clearly marked saved snapshot.
 

@@ -29,9 +29,13 @@ Screenshots show the local application. The explorer uses a saved snapshot when 
 
 ## Public demo deployment
 
+Open the [live OpenSource IQ demo](https://opensource-iq-demo.onrender.com/).
+
 For an eligible Render account, use [Deploy to Render](https://render.com/deploy?repo=https://github.com/Tejas-Shivaji/opensource-iq) to review the included Free Blueprint. The service serves the React build and FastAPI API from the same origin. No API keys are required for the read-only demo.
 
 Public demo mode disables plan generation and the shared workspace. GitHub rate limits apply, and free hosting can sleep or lose local files. See [deployment notes](docs/DEPLOYMENT.md) for details and verification steps. A live URL will be available only after the hosting service completes deployment.
+
+If GitHub rate-limits the public demo, the default OLake repository can display a dated, read-only snapshot of its overview, documentation, and open issues. The interface labels saved data. Other repositories and closed-issue searches require a live response. The snapshot omits issue descriptions. Maintainers can refresh it with `python tools/capture-demo-snapshot.py` using the backend environment.
 
 The backend validates repository and PR inputs, retrieves public source data, and keeps provider credentials on the server. The frontend renders external content without raw HTML.
 

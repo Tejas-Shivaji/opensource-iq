@@ -1,4 +1,5 @@
 export interface RepositoryOverview {
+  snapshot_at?: string;
   full_name: string;
   description: string | null;
   html_url: string;
