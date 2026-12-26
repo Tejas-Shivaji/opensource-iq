@@ -24,8 +24,8 @@ const suitabilityLabels = {
   explicit_label: 'Beginner label', appears_approachable: 'Approachability signals', unspecified: 'Unspecified',
 };
 
-export function SmartIssueExplorer({ owner, repo, onPlan }: {
-  owner: string; repo: string; onPlan: (issue: IssueRef) => void;
+export function SmartIssueExplorer({ owner, repo, onPlan, readOnly = false }: {
+  owner: string; repo: string; onPlan: (issue: IssueRef) => void; readOnly?: boolean;
 }) {
   const [state, setState] = useState<'open' | 'closed' | 'all'>('open');
   const [items, setItems] = useState<ExploredIssue[]>([]);
@@ -91,10 +91,10 @@ export function SmartIssueExplorer({ owner, repo, onPlan }: {
           <div className="product-tags">{issue.labels.map(l => <span key={l.name}>{l.name}</span>)}</div>
           <strong>{suitabilityLabels[suitability.kind]}</strong>
           <ul>{suitability.reasons.map(reason => <li key={reason}>{reason}</li>)}</ul>
-          <div className="product-actions">
+          {!readOnly && <div className="product-actions">
             <button type="button" onClick={() => onPlan(ref)}>Plan contribution</button>
             <button type="button" onClick={() => void save(ref)}>Save issue</button>
-          </div>
+          </div>}
         </li>;
       })}</ul>
       {visible.length > visibleLimit && <button type="button" onClick={() => setVisibleLimit(v => v + 20)}>Show more issues</button>}

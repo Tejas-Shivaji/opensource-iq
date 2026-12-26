@@ -26,6 +26,14 @@ beforeEach(() => { Object.values(api).forEach(mock => mock.mockReset()); });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 describe('product flows', () => {
+  it('hides write actions in the public demo', async () => {
+    api.issues.mockResolvedValue({ issues: [{ issue, suitability: { kind: 'explicit_label', reasons: ['Maintainer label'] } }] });
+    render(<SmartIssueExplorer owner="org" repo="repo" onPlan={vi.fn()} readOnly />);
+    expect(await screen.findByText('Maintainer label')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Save issue' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Plan contribution' })).not.toBeInTheDocument();
+  });
+
   it('filters issues, explains labels, and opens or saves a real issue reference', async () => {
     api.issues.mockResolvedValue({ issues: [{ issue, suitability: { kind: 'explicit_label', reasons: ['Maintainer label'] } }] });
     api.save.mockResolvedValue({});

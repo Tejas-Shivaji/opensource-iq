@@ -6,6 +6,8 @@ from typing import Annotated, TypeVar
 
 from fastapi import Depends, FastAPI, HTTPException, Path, Query
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 from dotenv import load_dotenv
 
 load_dotenv(FilePath(__file__).resolve().parents[2] / ".env", override=False)
@@ -41,6 +43,17 @@ app.add_middleware(
     allow_methods=["GET", "POST", "PATCH", "DELETE"],
     allow_headers=["*"],
 )
+
+
+@app.middleware("http")
+async def protect_public_demo(request, call_next):
+    if os.getenv("PUBLIC_DEMO_MODE") == "1":
+        path = request.url.path
+        if path == "/api/plans" or path == "/api/workspace" or path.startswith("/api/workspace/"):
+            return JSONResponse(status_code=403, content={
+                "detail": "This feature is disabled in the public demo. Run locally to use the workspace."
+            })
+    return await call_next(request)
 
 
 @app.get("/api/health", tags=["health"])
@@ -156,3 +169,7 @@ def get_repository_setup(owner: RepoPart, repo: RepoPart, service: Intelligence)
 from app.product_routes import create_product_router
 
 app.include_router(create_product_router(get_github_client, get_intelligence, get_issue_store, github_http_exception))
+
+frontend_dist = os.getenv("FRONTEND_DIST_PATH")
+if frontend_dist:
+    app.mount("/", StaticFiles(directory=frontend_dist, html=True), name="frontend")

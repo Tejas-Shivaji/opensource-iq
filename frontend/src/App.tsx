@@ -51,6 +51,7 @@ const pages = [
   ['overview', 'Overview'], ['intelligence', 'Repository Intelligence'], ['issues', 'Issue Explorer'],
   ['planner', 'Contribution Planner'], ['readiness', 'PR Readiness'], ['workspace', 'My Workspace'],
 ] as const;
+const publicDemo = import.meta.env.VITE_PUBLIC_DEMO_MODE === '1';
 type Page = typeof pages[number][0];
 
 function currentPage(): Page {
@@ -371,6 +372,7 @@ function App() {
         </header>
 
         <div className="page-content">
+          {publicDemo && <p className="product-notice" role="status">Public demo · Gemini planning and the shared workspace are disabled. Run locally for the full experience.</p>}
           {page === 'overview' && <>
           <section className="page-intro">
             <div>
@@ -474,11 +476,12 @@ function App() {
           {page === 'intelligence' && <>
             <h1>Repository Intelligence</h1><RepositoryIntelligence repository={repository} {...target} />
           </>}
-          {page === 'issues' && <SmartIssueExplorer {...target} onPlan={openPlanner} />}
-          {page === 'planner' && <ContributionPlanner key={(selected?.owner ?? target.owner) + '/' + (selected?.repo ?? target.repo) + '/' + (selected?.number ?? '')}
+          {page === 'issues' && <SmartIssueExplorer {...target} onPlan={openPlanner} readOnly={publicDemo} />}
+          {page === 'planner' && publicDemo && <p className="product-notice">Contribution planning is disabled in the public demo.</p>}
+          {page === 'planner' && !publicDemo && <ContributionPlanner key={(selected?.owner ?? target.owner) + '/' + (selected?.repo ?? target.repo) + '/' + (selected?.number ?? '')}
             {...target} selected={selected} initialPlan={savedPlan} />}
           {page === 'readiness' && <PRReadiness />}
-          {page === 'workspace' && <MyWorkspace onPlan={openPlan} />}
+          {page === 'workspace' && (publicDemo ? <p className="product-notice">The workspace is disabled in the public demo.</p> : <MyWorkspace onPlan={openPlan} />)}
 
           <footer className="page-footer">
             <span>OpenSource IQ</span>

@@ -1,5 +1,15 @@
 # Deployment
 
+## Free public demo on Render
+
+The root `Dockerfile` and `render.yaml` prepare a single free web service. The image serves the built React frontend and FastAPI API from the same origin. The Blueprint selects the Free compute plan.
+
+Public demo mode disables Gemini and all workspace endpoints. The full local experience remains available with the normal development commands. GitHub requests remain subject to public API limits. Local SQLite files on Render's free service are temporary.
+
+For an eligible Render account, open the Render Dashboard, choose New → Blueprint, connect this repository, and review the proposed Free service before approving it. Keep payment details off the account if you want usage to stop at the included limits. Do not add Gemini credentials to the public demo. Verify the service URL and its `/api/health` endpoint after deployment.
+
+Render's [terms](https://render.com/terms) require users to be at least 16 and legally able to enter the agreement. Render's [free hosting documentation](https://render.com/docs/free) describes idle sleep, storage loss, and usage limits. The [billing FAQ](https://render.com/docs/faq) explains possible overages when a payment method is attached.
+
 ## Local containers
 
 Install Docker with Compose, then run from the repository root.
